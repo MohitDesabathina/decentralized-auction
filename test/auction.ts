@@ -40,3 +40,40 @@ test("English bids, boundaries, pull credits and bounded extension",async t=>{
   assert.equal(await chain.ethers.provider.getBalance(address),0n);
 });
 
+test("sealed amount binding, earlier commitment tie, missing and below reserve claims",async t=>{
+  const {chain,accounts,contract,as,address}=await deploy();
+  t.after(()=>chain.close());
+  const [seller,a,b,c,d]=accounts;
+  await (await contract.open(1,10,0,80,60,50)).wait();
+  const lot=await contract.lots(1);
+  const salt=id("public test fixture");
+  for(const user of [a,b,c,d]){
+    const amount=user===d?7:25;
+    const digest=await contract.commitment(1,user.address,amount,salt);
+    const encoded=encodeParameters(["uint256","address","uint256","address","uint256","bytes32"],
+      [31337,address,1,user.address,amount,salt]);
+    assert.equal(keccak256(encoded),digest);
+    await assert.rejects(as(user).commit(1,digest,{value:49}),reason("InvalidCommit"));
+    await (await as(user).commit(1,digest,{value:50})).wait();
+    await assert.rejects(as(user).commit(1,digest,{value:50}),reason("InvalidCommit"));
+  }
+  assert.equal((await contract.lots(1)).leader,ZeroAddress);
+  await assert.rejects(as(a).reveal(1,25,salt),reason("WrongPhase"));
+  await chain.provider.request({method:"evm_setNextBlockTimestamp",params:[Number(lot.end)]});
+  await (await as(b).reveal(1,25,salt)).wait();
+  await assert.rejects(as(a).reveal(1,24,salt),reason("InvalidReveal"));
+  await (await as(a).reveal(1,25,salt)).wait();
+  await assert.rejects(as(a).reveal(1,25,salt),reason("InvalidReveal"));
+  await (await as(d).reveal(1,7,salt)).wait();
+  assert.equal((await contract.lots(1)).leader,a.address);
+  await assert.rejects(as(c).reclaim(1),reason("WrongPhase"));
+  await chain.provider.request({method:"evm_setNextBlockTimestamp",params:[Number(lot.close)]});
+  await assert.rejects(as(c).reveal(1,25,salt),reason("WrongPhase"));
+  await (await contract.finish(1)).wait();
+  await (await as(c).reclaim(1)).wait();
+  await assert.rejects(as(c).reclaim(1),reason("InvalidClaim"));
+  for(const [i,user] of [seller,a,b,c,d].entries())
+    assert.equal(await contract.credit(user.address),[25n,25n,50n,50n,50n][i]);
+  assert.equal(await contract.escrow(),0n);
+  assert.equal(await contract.payableTotal(),200n);
+});
