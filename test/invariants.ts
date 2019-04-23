@@ -40,3 +40,107 @@ test("failed receiver keeps credit while other accounts settle and withdraw",asy
   assert.equal(await contract.credit(accounts[0].address),0n);
 });
 
+test("seeded model checks conservation after every mined action",async t=>{
+  const {chain,accounts,as,address,contract}=await deploy();
+  t.after(()=>chain.close());
+  const seed=201905;
+  let state=seed;
+  function rand(limit:number){
+    state=(Math.imul(1664525,state)+1013904223)>>>0;
+    return Math.floor(state/4294967296*limit);
+  }
+  const history:{method:string,gas:number,ms:number,lot:number}[]=[];
+  const users=accounts.slice(0,6);
+  const credits=users.map(()=>0);
+  let held=0;
+  for(let lot=1;lot<=10;lot++){
+    async function step(method:string,tx:()=>Promise<any>){
+      const start=performance.now();
+      const receipt=await (await tx()).wait();
+      history.push({lot,method,gas:Number(receipt.gasUsed),ms:performance.now()-start});
+      const payable=credits.reduce((a,b)=>a+b,0);
+      const [balance,escrow,owed,...actual]=await Promise.all([
+        chain.ethers.provider.getBalance(address),contract.escrow(),contract.payableTotal(),
+        ...users.map(user=>contract.credit(user.address))]);
+      assert.equal(balance,BigInt(held+payable));
+      assert.equal(escrow,BigInt(held));
+      assert.equal(owed,BigInt(payable));
+      assert.deepEqual(actual,credits.map(BigInt));
+    }
+    let winner=0,price=0;
+    const sealed=lot%2===0;
+    await step("open",()=>contract.open(sealed?1:0,10,sealed?0:1,900,sealed?300:0,sealed?80:0));
+    if(!sealed){
+      for(let i=0;i<12;i++){
+        const bidder=1+rand(5),amount=(price||9)+1+rand(8);
+        credits[winner]+=price;
+        held=amount;
+        price=amount;
+        winner=bidder;
+        await step("bid",()=>as(users[bidder]).bid(lot,{value:amount}));
+        if(rand(3)===0 && credits[bidder]>0){
+          credits[bidder]=0;
+          await step("withdraw",()=>as(users[bidder]).withdraw());
+        }
+      }
+    }else{
+      const entries=[];
+      for(let i=1;i<=5;i++){
+        const amount=rand(81);
+        const salt=id("fixture-"+lot+"-"+i);
+        const digest=await contract.commitment(lot,users[i].address,amount,salt);
+        held+=80;
+        await step("commit",()=>as(users[i]).commit(lot,digest,{value:80}));
+        entries.push({i,amount,salt});
+      }
+      await chain.provider.request({method:"evm_increaseTime",params:[900]});
+      while(entries.length>1){
+        const {i,amount,salt}=entries.splice(rand(entries.length),1)[0];
+        if(amount>=10 && (amount>price || (amount===price && i<winner))){
+          credits[winner]+=price;
+          held-=price;
+          price=amount;
+          winner=i;
+        }
+        const refund=winner===i?80-amount:80;
+        held-=refund;
+        credits[i]+=refund;
+        await step("reveal",()=>as(users[i]).reveal(lot,amount,salt));
+      }
+      const missing=entries[0].i;
+      await chain.provider.request({method:"evm_increaseTime",params:[300]});
+      credits[0]+=price;
+      held-=price;
+      await step("finish",()=>contract.finish(lot));
+      credits[missing]+=80;
+      held-=80;
+      await step("reclaim",()=>as(users[missing]).reclaim(lot));
+    }
+    if(!sealed){
+      await chain.provider.request({method:"evm_increaseTime",params:[1100]});
+      credits[0]+=price;
+      held-=price;
+      await step("finish",()=>contract.finish(lot));
+    }
+    const result=await contract.lots(lot);
+    assert.equal(result.price,BigInt(price));
+    assert.equal(result.leader,winner?users[winner].address:ZeroAddress);
+    for(const [i,user] of users.entries())if(credits[i]){
+      credits[i]=0;
+      await step("withdraw",()=>as(user).withdraw());
+    }
+    assert.equal(await chain.ethers.provider.getBalance(address),0n);
+  }
+  mkdirSync(".runtime",{recursive:true});
+  const folder=mkdtempSync(".runtime/gas-");
+  const summary=Object.fromEntries([...new Set(history.map(r=>r.method))].map(method=>{
+    const rows=history.filter(r=>r.method===method);
+    const ms=rows.map(r=>r.ms).sort((a,b)=>a-b);
+    const gas=rows.map(r=>r.gas).sort((a,b)=>a-b);
+    const pct=(n:number)=>ms[Math.ceil(ms.length*n/100)-1];
+    return [method,{count:rows.length,minGas:gas[0],maxGas:gas.at(-1),p50:pct(50),p95:pct(95),p99:pct(99)}];
+  }));
+  writeFileSync(folder+"/observations.json",JSON.stringify({utc:new Date().toISOString(),seed,cpu:cpus()[0].model,
+    memory:totalmem(),os:release(),node:process.version,summary,history},null,2)+"\n");
+  console.log(history.length,"balanced transitions",folder);
+});
