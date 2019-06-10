@@ -61,3 +61,23 @@ test("concealed bid survives restart and replay does not repeat payments",async(
   }finally{await lab.close();}
 });
 
+test("failed persistence and malformed commands leave the simulation unchanged",async()=>{
+  const file=path();
+  const lab=await openLab(file);
+  const db=new DatabaseSync(file);
+  try{
+    const before=await lab.state();
+    await assert.rejects(lab.write("malformed",{kind:"advance",seconds:-1}));
+    await assert.rejects(lab.write("bad-actor",{kind:"withdraw",actor:99}));
+    db.exec("CREATE TRIGGER fault BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT,'injected'); END");
+    await assert.rejects(lab.write("new-lot-1",{kind:"open",mode:0,reserve:5}),/injected/);
+    assert.deepEqual(await lab.state(),before);
+  }finally{db.close();await lab.close();}
+  const foreign=path();
+  const bad=new DatabaseSync(foreign);
+  bad.exec("CREATE TABLE unrelated(item TEXT)");
+  bad.close();
+  const bytes=readFileSync(foreign);
+  await assert.rejects(openLab(foreign));
+  assert.deepEqual(readFileSync(foreign),bytes);
+});
