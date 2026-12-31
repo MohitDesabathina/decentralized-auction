@@ -1,6 +1,6 @@
 # App 05 · Decentralized Auction
 
-2019 portfolio period, implementation started December 2026. A synthetic timed-auction lab on the local Hardhat chain. No public deployment, tokens, payments, wallet or real asset transfer.
+A synthetic timed-auction lab on the local Hardhat chain. No public deployment, tokens, payments, wallet or real asset transfer.
 
 ## Requirements
 
