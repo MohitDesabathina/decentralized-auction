@@ -6,7 +6,7 @@ Compare open bidding with a sealed commitment and reveal phase in a local Solidi
 
 [Regression test](https://github.com/MohitDesabathina/decentralized-auction/blob/97229f54cef47cfbae86a70fdeb2b707c0258007/test/invariants.ts#L9) · A failed withdrawal preserves the recipient’s credit while other bidders can still settle.
 
-> **Project history.** Published on GitHub in December 2026. The commit history includes reconstructed milestones. [Development notes](STATUS.md) explain the dates and the scope of the tests.
+> **Project history.** The [original specification](https://github.com/MohitDesabathina/decentralized-auction/blob/482d8730d51d148d589cc0ae2bc9ad1f2aaf9251/SPEC.md#L3) assigns the auction to 2019 and records December 2026 as the implementation start. Commit dates include reconstructed milestones. Published on GitHub in December 2026. [Development notes](STATUS.md) explain the dates and the scope of the tests.
 
 **Across all lots** lists pending reveals, settlements and deposits to reclaim. Select a row to
 focus the lot and bidder without submitting anything. Reveal slots count the next possible
