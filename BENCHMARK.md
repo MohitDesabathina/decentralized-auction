@@ -13,3 +13,5 @@ Run npx.cmd hardhat test --no-compile with the app-local Node on PATH. test/inva
 | reclaim | 5 | 81315 | 81315 | 2.910 | 3.343 | 3.343 |
 
 Nearest rank. Small samples can place both upper percentiles at the maximum. All 204 generated transactions succeeded. Rejection cases are tested separately. Every receipt was followed by agreement on balances, locked funds, withdrawable totals and individual accounts. After each lot, the independently predicted winner and price matched. These are single-process Hardhat measurements and exclude public-chain latency, fees, browser rendering and persistence.
+
+The committed JSON is a snapshot. A new run writes `.runtime/gas-*/observations.json` in a separate directory.

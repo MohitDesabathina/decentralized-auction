@@ -1,3 +1,5 @@
+> **Historical development log.** Checkpoints, pending tasks and artifact paths refer to the local builds described below. Files mentioned here may be absent from this checkout. See the [README](README.md) for usage instructions and notes on reconstructed dates.
+
 # App 05
 
 Building. Portfolio row and approval table inspected. No existing directory at inspection. Scope and self-review recorded in SPEC.md. No commits or independent audit.

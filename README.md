@@ -1,4 +1,8 @@
-# Gavel · Auction lab
+# Gavel · Auction Lab
+
+Compare open bidding with a sealed commitment and reveal phase in a local Solidity auction. The settlement rules let bidders reclaim deposits, so a losing bidder can strategically skip a reveal.
+
+[Implementation](contracts/Auction.sol) · [Tests](test/invariants.ts) · [Specification](SPEC.md) · [Screenshot](docs/english-light.png)
 
 **Across all lots** lists pending reveals, settlements and deposits to reclaim. Select a row to
 focus the lot and bidder without submitting anything. Reveal slots count the next possible
@@ -36,3 +40,7 @@ Each successful contract transaction advances time by one second. Clock actions 
 Run verify.bat fast or sh verify.sh fast for type checking, UI build, contract, model and HTTP tests. Full adds worker recovery and browser interaction and requires Chrome in its default location. Use verify.bat full or sh verify.sh full. The tests compile from the npm-pinned solc-js package and invoke the installed Hardhat CLI with --no-compile to bypass compiler downloads. scripts/check.mjs runs type checking, bundling and contract tests concurrently and reports each duration. The release runner enforces the fast budget.
 
 PowerShell 7 ./scripts/release.ps1 -Online exports two private deterministic ZIPs and runs fresh online and offline copies. The offline copy exercises run.bat on port 8751 twice. Omit -Online to use existing caches. Keep logs and synthetic state local. See STATUS.md, SPEC.md, BENCHMARK.md and THIRD-PARTY.md.
+
+## Project history
+
+Some Git dates represent reconstructed portfolio milestones and may differ from actual development dates. [Development notes](STATUS.md) record local checks and limitations.
